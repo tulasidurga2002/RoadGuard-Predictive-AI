@@ -1,0 +1,6 @@
+{
+  "name": "RoadGuard Predictive AI",
+  "description": "Detect Early. Predict Risk. Protect Roads. AI-powered road damage detection, risk assessment, GIS mapping, and predictive maintenance platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,34 @@
+node_modules
+dist
+dist-ssr
+*.local
+.env
+.env.*
+!.env.example
+
+# Local SQLite database files and runtime uploads
+data/
+uploads/
+*.sqlite
+*.sqlite3
+*.db
+
+# Python / Flask artifacts & large ML model weights
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+flask_backend/instance/
+flask_backend/uploads/
+flask_backend/models/*.pt
+flask_backend/models/*.onnx
+flask_backend/models/*.h5
+flask_backend/models/*.pkl
+flask_backend/models/*.joblib
+*.weights
+
+# Editor & OS files
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+*.log
