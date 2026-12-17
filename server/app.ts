@@ -45,6 +45,7 @@ import {
 } from './security.ts';
 import { detectRoadDamageInImage, getVisionStatus } from './vision.ts';
 import { fetchWeatherContext } from './weather.ts';
+import { reverseGeocodeCoordinates, searchLocationsByName } from './geocoding.ts';
 
 interface AuthenticatedRequest extends Request {
   user?: UserProfile;
@@ -114,6 +115,7 @@ const inspectionPatchSchema = z.object({
   repairStatus: z.enum(['Open', 'Under Review', 'Assigned', 'In Progress', 'Resolved']).optional(),
   latitude: z.number().min(-90).max(90).nullable().optional(),
   longitude: z.number().min(-180).max(180).nullable().optional(),
+  coordinateSource: z.enum(['manual_entry', 'map_picker', 'exif_gps']).optional(),
   addressLabel: z.string().trim().max(220).optional(),
   municipality: z.string().trim().max(120).optional(),
   roadSegmentId: z.string().uuid().nullable().optional(),
@@ -1404,23 +1406,53 @@ export function createApp(customDb?: Database.Database) {
     ) {
       const weather = await fetchWeatherContext(data.latitude, data.longitude);
       weatherJson = JSON.stringify(weather);
+      const coordSource = data.coordinateSource ?? 'manual_entry';
 
       if (existing.location_id) {
         db.prepare(
           `UPDATE locations
-           SET latitude = ?, longitude = ?, coordinate_source = 'manual_entry', address_label = COALESCE(?, address_label), municipality = COALESCE(?, municipality)
+           SET latitude = ?, longitude = ?, coordinate_source = ?, address_label = COALESCE(?, address_label), municipality = COALESCE(?, municipality)
            WHERE id = ?`
-        ).run(data.latitude, data.longitude, data.addressLabel ?? null, data.municipality ?? null, String(existing.location_id));
+        ).run(
+          data.latitude,
+          data.longitude,
+          coordSource,
+          data.addressLabel ?? null,
+          data.municipality ?? null,
+          String(existing.location_id)
+        );
       } else {
         const newLocId = crypto.randomUUID();
         db.prepare(
           `INSERT INTO locations (id, road_segment_id, latitude, longitude, coordinate_source, address_label, municipality, created_at)
-           VALUES (?, ?, ?, ?, 'manual_entry', ?, ?, ?)`
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
         ).run(
           newLocId,
           data.roadSegmentId ?? existing.road_segment_id ?? null,
           data.latitude,
           data.longitude,
+          coordSource,
+          data.addressLabel ?? '',
+          data.municipality ?? '',
+          now
+        );
+        db.prepare('UPDATE inspections SET location_id = ? WHERE id = ?').run(newLocId, req.params.id);
+      }
+    } else if (data.addressLabel !== undefined || data.municipality !== undefined) {
+      if (existing.location_id) {
+        db.prepare(
+          `UPDATE locations
+           SET address_label = COALESCE(?, address_label), municipality = COALESCE(?, municipality)
+           WHERE id = ?`
+        ).run(data.addressLabel ?? null, data.municipality ?? null, String(existing.location_id));
+      } else {
+        const newLocId = crypto.randomUUID();
+        db.prepare(
+          `INSERT INTO locations (id, road_segment_id, latitude, longitude, coordinate_source, address_label, municipality, created_at)
+           VALUES (?, ?, NULL, NULL, 'missing', ?, ?, ?)`
+        ).run(
+          newLocId,
+          data.roadSegmentId ?? existing.road_segment_id ?? null,
           data.addressLabel ?? '',
           data.municipality ?? '',
           now
@@ -1982,6 +2014,30 @@ export function createApp(customDb?: Database.Database) {
     }
     const weather = await fetchWeatherContext(lat, lon);
     res.json({ weather });
+  });
+
+  // =========================================================================
+  // LOCATION GEOCODING (OPENSTREETMAP NOMINATIM PROXY)
+  // =========================================================================
+  app.get('/api/geocode/search', requireAuth, async (req, res) => {
+    const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+    if (q.length < 2) {
+      res.status(400).json({ error: 'Enter at least 2 characters to search a location name.' });
+      return;
+    }
+    const data = await searchLocationsByName(q);
+    res.json(data);
+  });
+
+  app.get('/api/geocode/reverse', requireAuth, async (req, res) => {
+    const lat = Number(req.query.lat);
+    const lon = Number(req.query.lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+      res.status(400).json({ error: 'Valid numeric lat (-90..90) and lon (-180..180) query parameters are required.' });
+      return;
+    }
+    const location = await reverseGeocodeCoordinates(lat, lon);
+    res.json({ location });
   });
 
   // =========================================================================

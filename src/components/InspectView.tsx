@@ -5,8 +5,10 @@ import {
   CheckCircle2,
   CloudRain,
   Film,
+  LocateFixed,
   MapPin,
   Plus,
+  Search,
   Upload,
   Wrench,
 } from 'lucide-react';
@@ -15,6 +17,7 @@ import type {
   AppSettingsConfig,
   DetectedDefect,
   FrameSampleResult,
+  GeocodeResult,
   InspectionRecord,
   PriorityFactor,
   RoadSegment,
@@ -106,9 +109,13 @@ export function InspectView({ user, settings, onInspectionSaved, onNavigate }: I
     severityRationale: string;
   } | null>(null);
 
-  // Weather preview state
+  // Weather preview & location search state
   const [weatherPreview, setWeatherPreview] = useState<WeatherContext | null>(null);
   const [loadingWeather, setLoadingWeather] = useState(false);
+  const [locationQuery, setLocationQuery] = useState('');
+  const [locationResults, setLocationResults] = useState<GeocodeResult[]>([]);
+  const [searchingLocation, setSearchingLocation] = useState(false);
+  const [detectingGps, setDetectingGps] = useState(false);
 
   // Quick road segment modal
   const [showNewSegment, setShowNewSegment] = useState(false);
@@ -216,6 +223,88 @@ export function InspectView({ user, settings, onInspectionSaved, onNavigate }: I
     } finally {
       setLoadingWeather(false);
     }
+  }
+
+  async function handleSearchLocationName() {
+    const q = locationQuery.trim();
+    if (q.length < 2) {
+      setError('Enter at least 2 characters to search a road, street, or city name.');
+      return;
+    }
+    setSearchingLocation(true);
+    setError(null);
+    try {
+      const res = await apiRequest<{ results: GeocodeResult[]; unavailableReason?: string }>(
+        `/api/geocode/search?q=${encodeURIComponent(q)}`
+      );
+      setLocationResults(res.results);
+      if (res.results.length === 0) {
+        setError(res.unavailableReason || `No GPS matches found for "${q}". Try adding a city or state.`);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Location lookup failed.');
+    } finally {
+      setSearchingLocation(false);
+    }
+  }
+
+  async function handleSelectGeocodeResult(item: GeocodeResult) {
+    setLatitude(String(item.latitude));
+    setLongitude(String(item.longitude));
+    setAddressLabel(item.addressLabel || item.displayName.split(',')[0] || '');
+    setMunicipality(item.municipality);
+    setLocationResults([]);
+    setLocationQuery(item.displayName);
+    setError(null);
+    try {
+      const res = await apiRequest<{ weather: WeatherContext }>(
+        `/api/weather?lat=${encodeURIComponent(item.latitude)}&lon=${encodeURIComponent(item.longitude)}`
+      );
+      setWeatherPreview(res.weather);
+    } catch {
+      // weather is contextual; ignore background fetch failure
+    }
+  }
+
+  function handleUseMyGps() {
+    if (!('geolocation' in navigator)) {
+      setError('Browser geolocation is not supported on this device.');
+      return;
+    }
+    setDetectingGps(true);
+    setError(null);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = Number(pos.coords.latitude.toFixed(6));
+        const lng = Number(pos.coords.longitude.toFixed(6));
+        setLatitude(String(lat));
+        setLongitude(String(lng));
+        try {
+          const [revRes, wxRes] = await Promise.allSettled([
+            apiRequest<{ location: GeocodeResult | null }>(
+              `/api/geocode/reverse?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}`
+            ),
+            apiRequest<{ weather: WeatherContext }>(
+              `/api/weather?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}`
+            ),
+          ]);
+          if (revRes.status === 'fulfilled' && revRes.value.location) {
+            if (revRes.value.location.addressLabel) setAddressLabel(revRes.value.location.addressLabel);
+            if (revRes.value.location.municipality) setMunicipality(revRes.value.location.municipality);
+          }
+          if (wxRes.status === 'fulfilled') {
+            setWeatherPreview(wxRes.value.weather);
+          }
+        } finally {
+          setDetectingGps(false);
+        }
+      },
+      (geoErr) => {
+        setDetectingGps(false);
+        setError(geoErr.message || 'Unable to read current GPS location from browser.');
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
   }
 
   async function runImageInspection(saveInspection: boolean) {
@@ -742,9 +831,71 @@ export function InspectView({ user, settings, onInspectionSaved, onNavigate }: I
             </div>
 
             <div>
+              <label htmlFor="inspect-location-search" className="block text-xs font-semibold text-slate-700 mb-1">
+                Search Place / Street Name <span className="font-normal text-slate-400">(Auto-fills GPS & municipality)</span>
+              </label>
+              <div className="flex gap-2">
+                <div className="relative flex-1">
+                  <input
+                    id="inspect-location-search"
+                    type="text"
+                    value={locationQuery}
+                    onChange={(e) => setLocationQuery(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        void handleSearchLocationName();
+                      }
+                    }}
+                    placeholder="e.g. MG Road Vijayawada, Market St San Francisco..."
+                    className="w-full h-9 pl-3 pr-8 text-xs bg-white border border-slate-300 rounded-lg"
+                  />
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-2.5 pointer-events-none" />
+                </div>
+                <button
+                  type="button"
+                  disabled={searchingLocation}
+                  onClick={() => void handleSearchLocationName()}
+                  className="h-9 px-3 text-xs font-semibold text-slate-800 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg cursor-pointer whitespace-nowrap"
+                >
+                  {searchingLocation ? 'Finding...' : 'Find GPS'}
+                </button>
+                <button
+                  type="button"
+                  disabled={detectingGps}
+                  onClick={handleUseMyGps}
+                  title="Use device GPS and resolve street name"
+                  className="h-9 px-3 text-xs font-semibold text-orange-700 bg-orange-50 hover:bg-orange-100 border border-orange-200 rounded-lg cursor-pointer whitespace-nowrap flex items-center gap-1"
+                >
+                  <LocateFixed className="w-3.5 h-3.5" />
+                  {detectingGps ? 'Locating...' : 'My GPS'}
+                </button>
+              </div>
+
+              {locationResults.length > 0 && (
+                <div className="mt-1.5 border border-slate-200 rounded-lg bg-white shadow-sm divide-y divide-slate-100 max-h-44 overflow-y-auto">
+                  {locationResults.map((item, idx) => (
+                    <button
+                      key={`${item.latitude}-${item.longitude}-${idx}`}
+                      type="button"
+                      onClick={() => void handleSelectGeocodeResult(item)}
+                      className="w-full text-left px-3 py-2 hover:bg-orange-50 text-xs transition-colors cursor-pointer"
+                    >
+                      <div className="font-medium text-slate-900 truncate">{item.displayName}</div>
+                      <div className="text-[11px] text-slate-500 font-mono">
+                        {item.latitude.toFixed(5)}, {item.longitude.toFixed(5)}
+                        {item.municipality ? ` · ${item.municipality}` : ''}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="text-xs font-semibold text-slate-700">
-                  GPS Coordinates <span className="font-normal text-slate-400">(Manual entry if EXIF missing)</span>
+                  GPS Coordinates <span className="font-normal text-slate-400">(Auto-filled or manual entry)</span>
                 </label>
                 <button
                   type="button"

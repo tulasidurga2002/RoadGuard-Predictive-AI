@@ -287,3 +287,11 @@ export interface DashboardMetrics {
     isSynthetic: boolean;
   }>;
 }
+
+export interface GeocodeResult {
+  displayName: string;
+  addressLabel: string;
+  municipality: string;
+  latitude: number;
+  longitude: number;
+}

@@ -168,6 +168,37 @@ describe('RoadGuard Backend API & RBAC Integration Tests', () => {
     expect(csvRes.status).toBe(200);
     const csvText = await csvRes.text();
     expect(csvText).toContain("'=HYPERLINK");
+
+    // Assign GPS coordinates + street/municipality names via PATCH and verify GIS map plots it
+    const patchLoc = await reqJson(`/api/inspections/${payload.savedInspection.id}`, {
+      method: 'PATCH',
+      token: adminToken,
+      body: {
+        latitude: 16.506174,
+        longitude: 80.648015,
+        coordinateSource: 'map_picker',
+        addressLabel: 'MG Road',
+        municipality: 'Vijayawada',
+      },
+    });
+    expect(patchLoc.status).toBe(200);
+
+    const mappedRes = await reqJson('/api/map/incidents', { token: adminToken });
+    expect(mappedRes.status).toBe(200);
+    const incidents = mappedRes.data.incidents as Array<{
+      location: { latitude: number; longitude: number; addressLabel: string; municipality: string; coordinateSource: string };
+    }>;
+    expect(incidents.length).toBe(1);
+    expect(incidents[0].location.addressLabel).toBe('MG Road');
+    expect(incidents[0].location.municipality).toBe('Vijayawada');
+    expect(incidents[0].location.coordinateSource).toBe('map_picker');
+    expect(mappedRes.data.unmappedCount).toBe(0);
+
+    // Geocode endpoints validate inputs
+    const badSearch = await reqJson('/api/geocode/search?q=a', { token: adminToken });
+    expect(badSearch.status).toBe(400);
+    const badRev = await reqJson('/api/geocode/reverse?lat=999&lon=0', { token: adminToken });
+    expect(badRev.status).toBe(400);
   });
 
   it('supports work-order creation, status transitions, and token revocation on logout', async () => {
