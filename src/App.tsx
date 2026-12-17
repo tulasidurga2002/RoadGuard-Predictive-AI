@@ -11,7 +11,6 @@ import {
   Settings,
   ShieldCheck,
   TrendingUp,
-  Wrench,
   X,
 } from 'lucide-react';
 import { AuthScreen } from './components/AuthScreen';
@@ -23,7 +22,6 @@ import { PredictiveView } from './components/PredictiveView';
 import { ReportsView } from './components/ReportsView';
 import { formatDateTime } from './components/SeverityLabel';
 import { SettingsView } from './components/SettingsView';
-import { WorkOrdersView } from './components/WorkOrdersView';
 import { apiRequest, setAuthToken } from './lib/api';
 import { DEFAULT_APP_SETTINGS } from './shared/scoring';
 import type { AppSettingsConfig, NotificationItem, UserProfile } from './shared/types';
@@ -33,7 +31,6 @@ type NavTab =
   | 'inspect'
   | 'map'
   | 'predictive'
-  | 'work-orders'
   | 'history'
   | 'reports'
   | 'settings';
@@ -43,7 +40,6 @@ const NAV_ITEMS: Array<{ id: NavTab; label: string; icon: typeof LayoutDashboard
   { id: 'inspect', label: 'Inspect Media', icon: Camera },
   { id: 'map', label: 'GIS Defect Map', icon: MapIcon },
   { id: 'predictive', label: 'Predictive Risk', icon: TrendingUp },
-  { id: 'work-orders', label: 'Work Orders', icon: Wrench },
   { id: 'history', label: 'Inspection History', icon: History },
   { id: 'reports', label: 'Reports & Export', icon: FileBarChart2 },
   { id: 'settings', label: 'Settings', icon: Settings },
@@ -326,7 +322,6 @@ export default function App() {
           {activeTab === 'predictive' && (
             <PredictiveView user={user} onNavigate={(tab) => setActiveTab(tab as NavTab)} />
           )}
-          {activeTab === 'work-orders' && <WorkOrdersView user={user} />}
           {activeTab === 'history' && (
             <HistoryView user={user} onNavigate={(tab) => setActiveTab(tab as NavTab)} />
           )}

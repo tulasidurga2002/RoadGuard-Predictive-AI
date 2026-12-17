@@ -10,7 +10,6 @@ import {
   Plus,
   Search,
   Upload,
-  Wrench,
 } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import type {
@@ -125,10 +124,6 @@ export function InspectView({ user, settings, onInspectionSaved, onNavigate }: I
   const [newSegAadt, setNewSegAadt] = useState('12000');
   const [newSegDrainage, setNewSegDrainage] = useState<'Good' | 'Fair' | 'Poor'>('Fair');
 
-  // Work order creation confirmation
-  const [creatingWo, setCreatingWo] = useState(false);
-  const [woMessage, setWoMessage] = useState<string | null>(null);
-
   const fileInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
 
@@ -169,7 +164,6 @@ export function InspectView({ user, settings, onInspectionSaved, onNavigate }: I
   function handleImageSelect(e: ChangeEvent<HTMLInputElement>) {
     setError(null);
     setImageResult(null);
-    setWoMessage(null);
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -197,7 +191,6 @@ export function InspectView({ user, settings, onInspectionSaved, onNavigate }: I
   function handleSelectSample(sample: (typeof SAMPLE_PHOTOS)[number]) {
     setError(null);
     setImageResult(null);
-    setWoMessage(null);
     setImageFile(null);
     setSelectedSampleKey(sample.key);
     setPreviewUrl(sample.url);
@@ -320,7 +313,6 @@ export function InspectView({ user, settings, onInspectionSaved, onNavigate }: I
 
     setAnalyzing(true);
     setError(null);
-    setWoMessage(null);
     setProgressMsg(saveInspection ? 'Validating image, running CV detection, and saving to database...' : 'Validating image and running road-damage computer vision detection...');
 
     try {
@@ -544,30 +536,6 @@ export function InspectView({ user, settings, onInspectionSaved, onNavigate }: I
       setNewSegCorridor('');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to create road segment.');
-    }
-  }
-
-  async function handleCreateWorkOrderFromInspection(inspection: InspectionRecord) {
-    setCreatingWo(true);
-    setError(null);
-    setWoMessage(null);
-    try {
-      const res = await apiRequest<{ workOrder: { orderCode: string } }>('/api/work-orders', {
-        method: 'POST',
-        body: {
-          inspectionId: inspection.id,
-          roadSegmentId: inspection.roadSegmentId,
-          title: `Road Repair — ${inspection.roadSegmentName || inspection.originalFilename}`,
-          description: `Generated from inspection ${inspection.id.slice(0, 8)} (${inspection.defectCount} detected defects, severity score ${inspection.severityScore}/100). Verify on site before dispatch.`,
-          severity: inspection.severity,
-        },
-      });
-      setWoMessage(`Created maintenance work order ${res.workOrder.orderCode}.`);
-      onInspectionSaved();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to create work order.');
-    } finally {
-      setCreatingWo(false);
     }
   }
 
@@ -1150,7 +1118,7 @@ export function InspectView({ user, settings, onInspectionSaved, onNavigate }: I
                       </div>
                     )}
 
-                    {/* Saved confirmation + direct work order action */}
+                    {/* Saved confirmation */}
                     {imageResult.savedInspection && (
                       <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-lg flex flex-wrap items-center justify-between gap-3">
                         <div className="text-xs text-emerald-950 flex items-center gap-2">
@@ -1163,15 +1131,6 @@ export function InspectView({ user, settings, onInspectionSaved, onNavigate }: I
                           </span>
                         </div>
                         <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            disabled={creatingWo}
-                            onClick={() => void handleCreateWorkOrderFromInspection(imageResult.savedInspection!)}
-                            className="h-8 px-3 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-md flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-                          >
-                            <Wrench className="w-3.5 h-3.5" />
-                            {creatingWo ? 'Creating...' : 'Create Work Order'}
-                          </button>
                           {imageResult.savedInspection.location.latitude !== null && (
                             <button
                               type="button"
@@ -1183,19 +1142,6 @@ export function InspectView({ user, settings, onInspectionSaved, onNavigate }: I
                             </button>
                           )}
                         </div>
-                      </div>
-                    )}
-
-                    {woMessage && (
-                      <div className="p-3 bg-slate-900 text-white rounded-lg text-xs flex items-center justify-between">
-                        <span>{woMessage}</span>
-                        <button
-                          type="button"
-                          onClick={() => onNavigate('work-orders')}
-                          className="text-orange-400 font-semibold hover:underline cursor-pointer"
-                        >
-                          Open Work Orders
-                        </button>
                       </div>
                     )}
 
@@ -1274,11 +1220,10 @@ export function InspectView({ user, settings, onInspectionSaved, onNavigate }: I
                     </span>
                     <button
                       type="button"
-                      disabled={creatingWo}
-                      onClick={() => void handleCreateWorkOrderFromInspection(videoResult.inspection)}
-                      className="h-8 px-3 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-md cursor-pointer"
+                      onClick={() => onNavigate('history')}
+                      className="h-8 px-3 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-md cursor-pointer"
                     >
-                      {creatingWo ? 'Creating...' : 'Create Work Order'}
+                      View in History
                     </button>
                   </div>
                   <p className="text-[11px] text-slate-500">{videoResult.humanVerificationNotice}</p>
