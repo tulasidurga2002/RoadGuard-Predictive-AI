@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ShieldCheck, Lock, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { ShieldCheck, Lock, AlertCircle, CheckCircle2, Eye, EyeOff } from 'lucide-react';
 import { apiRequest, setAuthToken } from '../lib/api';
 import type { UserProfile, UserRole } from '../shared/types';
 
@@ -26,6 +26,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
   const [password, setPassword] = useState('');
   const [organization, setOrganization] = useState('');
   const [role, setRole] = useState<UserRole>('Inspector');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -77,71 +78,23 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 grid lg:grid-cols-12">
-      {/* Left Architectural Dark Navy Brand Panel */}
-      <div className="lg:col-span-5 bg-[#0B1220] text-white p-8 lg:p-12 flex flex-col justify-between">
-        <div>
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-orange-600 flex items-center justify-center shrink-0">
-              <ShieldCheck className="w-6 h-6 text-white" />
-            </div>
-            <span className="font-display text-xl font-bold tracking-tight">RoadGuard Predictive AI</span>
+    <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4 sm:p-8">
+      <div className="w-full max-w-md">
+        {/* Centered Brand Header */}
+        <div className="flex flex-col items-center text-center mb-6">
+          <div className="w-11 h-11 rounded-xl bg-orange-600 flex items-center justify-center shadow-xs mb-3">
+            <ShieldCheck className="w-6 h-6 text-white" />
           </div>
-
-          <h1 className="font-display text-3xl lg:text-4xl font-bold tracking-tight mt-12 leading-tight text-white">
-            Detect Early. Predict Risk. Protect Roads.
+          <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900">
+            RoadGuard Predictive AI
           </h1>
-          <p className="mt-4 text-slate-300 text-sm leading-relaxed max-w-md">
-            Smart-city pavement inspection, computer vision defect localization, GIS corridor mapping, and transparent
-            maintenance prioritization built for civil engineering operations.
+          <p className="text-xs text-slate-500 mt-1">
+            Road Damage Detection & Predictive Maintenance Platform
           </p>
-
-          <div className="mt-10 space-y-5 border-t border-slate-800 pt-8">
-            <div>
-              <h2 className="text-sm font-semibold text-white">Server-Side Vision & Severity Rules</h2>
-              <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                Separates model detection confidence from deterministic physical severity tiers and requires human
-                engineering verification prior to dispatch.
-              </p>
-            </div>
-            <div>
-              <h2 className="text-sm font-semibold text-white">Honest Predictive Triage</h2>
-              <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                Issues trend projections only when sufficient longitudinal inspections exist; otherwise presents an
-                explainable provisional risk rubric.
-              </p>
-            </div>
-            <div>
-              <h2 className="text-sm font-semibold text-white">Role-Based Access Control</h2>
-              <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                Scrypt-hashed credentials and session verification with distinct Admin, Inspector, and Viewer
-                permissions.
-              </p>
-            </div>
-          </div>
         </div>
 
-        <div className="mt-12 pt-6 border-t border-slate-800 text-xs text-slate-400 space-y-1.5">
-          <div>
-            Vision Backend:{' '}
-            <span className="text-slate-200 font-medium">
-              {status ? status.vision.provider : 'Checking backend status...'}
-            </span>
-          </div>
-          <div>
-            Email / Password Reset:{' '}
-            <span className="text-slate-300">
-              {status?.smtpConfigured
-                ? 'SMTP provider configured'
-                : 'External SMTP not configured (see README for setup)'}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* Right Authentication Form Panel */}
-      <div className="lg:col-span-7 flex items-center justify-center p-6 sm:p-10 lg:p-14">
-        <div className="w-full max-w-md bg-white border border-slate-200 rounded-xl p-6 sm:p-8">
+        {/* Authentication Card */}
+        <div className="w-full bg-white border border-slate-200 rounded-xl shadow-xs p-6 sm:p-8">
           {status?.needsFirstAdminSetup && (
             <div className="mb-6 p-4 rounded-lg bg-orange-50 border border-orange-200 text-orange-950 text-xs leading-relaxed">
               <div className="font-semibold flex items-center gap-1.5 mb-1">
@@ -263,17 +216,27 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
               <label htmlFor="auth-password" className="block text-xs font-semibold text-slate-700 mb-1.5">
                 Password
               </label>
-              <input
-                id="auth-password"
-                type="password"
-                required
-                minLength={mode === 'register' ? 8 : 1}
-                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder={mode === 'register' ? 'At least 8 characters with letters & numbers' : 'Enter your password'}
-                className="w-full h-10 px-3 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-600"
-              />
+              <div className="relative">
+                <input
+                  id="auth-password"
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  minLength={mode === 'register' ? 8 : 1}
+                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={mode === 'register' ? 'At least 8 characters with letters & numbers' : 'Enter your password'}
+                  className="w-full h-10 pl-3 pr-10 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-600"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
             </div>
 
             {mode === 'register' && !status?.needsFirstAdminSetup && (
@@ -314,11 +277,16 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
             </button>
           </form>
 
-          <p className="mt-6 text-[11px] text-slate-500 leading-relaxed">
-            Session tokens are kept strictly in browser memory for security and automatically revoked upon logout.
-            External email verification and password reset require configuring SMTP credentials in{' '}
-            <code className="font-mono text-slate-700">.env</code>.
+          <p className="mt-5 text-[11px] text-slate-500 leading-relaxed text-center">
+            Session tokens are kept strictly in browser memory and revoked upon logout.
           </p>
+        </div>
+
+        <div className="mt-4 text-center text-[11px] text-slate-400">
+          Vision Backend:{' '}
+          <span className="text-slate-600 font-medium">
+            {status ? status.vision.provider : 'Checking backend status...'}
+          </span>
         </div>
       </div>
     </div>
