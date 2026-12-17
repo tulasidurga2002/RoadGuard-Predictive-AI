@@ -57,6 +57,17 @@ def create_flask_app() -> Flask:
 
     detector = RoadDamageDetector()
 
+    @app.get("/")
+    def index():
+        return jsonify(
+            {
+                "status": "ok",
+                "service": "RoadGuard Flask AI Service",
+                "health": "/api/v1/health",
+                "endpoints": ["/api/v1/health", "/api/v1/detect/image", "/api/v1/detect/video"],
+            }
+        )
+
     @app.get("/api/v1/health")
     def health():
         return jsonify(

@@ -8,7 +8,6 @@ from __future__ import annotations
 import os
 import tempfile
 from typing import Dict, List
-import cv2  # type: ignore
 
 from .detector import RoadDamageDetector
 
@@ -21,6 +20,12 @@ def sample_and_detect_video(
     max_duration_sec: float = 120.0,
     max_frames: int = 12,
 ) -> Dict:
+    try:
+        import cv2  # type: ignore
+    except ImportError as exc:
+        raise ValueError(
+            "OpenCV (opencv-python-headless) is not installed in this environment for video frame sampling."
+        ) from exc
     tmp_path = None
     try:
         with tempfile.NamedTemporaryFile(suffix=extension, delete=False) as tmp:
